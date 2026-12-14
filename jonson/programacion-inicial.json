@@ -1,0 +1,10 @@
+{
+  "_comentario": "Semilla de datos iniciales orientada a códigos de MQ.",
+  "programacion": [
+    { "linea": "LINEA 2", "op": "12752405", "codigo": "20-0121225", "producto": "CZ SL POLV COMPACTO UPG 200C", "uph": 1300, "horaInicio": 6, "duracion": 7.51, "cantidad": 1964 },
+    { "linea": "LINEA 5", "op": "12752593", "codigo": "20-0120356", "producto": "CZ SL LL MATE EDL LATTE", "uph": 1900, "horaInicio": 6, "duracion": 6.09, "cantidad": 189 },
+    { "linea": "LINEA 6", "op": "12752807", "codigo": "20-0114103", "producto": "CZ SL CORRECTOR CLARO", "uph": 1450, "horaInicio": 7.97, "duracion": 10.28, "cantidad": 3342 },
+    { "linea": "LINEA 8", "op": "12752330", "codigo": "20-0123032", "producto": "LB SO BA LI BU UP MOCHA LATTE", "uph": 1100, "horaInicio": 9.84, "duracion": 14, "cantidad": 3476 },
+    { "linea": "LINEA 10", "op": "12752325", "codigo": "20-0117911", "producto": "ESPROLL ADDMATE ROJO INFALIBLE", "uph": 800, "horaInicio": 6, "duracion": 8.6, "cantidad": 2080 }
+  ]
+}

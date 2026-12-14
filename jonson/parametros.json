@@ -1,0 +1,11 @@
+{
+  "_comentario": "Parámetros mapeados con el programa de Excel (plantilla).",
+  "lineas": [
+    "LINEA 1", "LINEA 2", "LINEA 3", "LINEA 4", "LINEA 5",
+    "LINEA 6", "LINEA 7", "LINEA 8", "LINEA 9", "LINEA 10",
+    "LINEA 11", "LINEA 12", "LINEA 13", "LINEA 14", "LINEA 15", "LINEA 16",
+    "MOLDEO 1", "TECNICOLL"
+  ],
+  "turnos": ["T1", "T2", "T3"],
+  "estados": ["ADELANTADO", "EN TIEMPO", "ATRASADO"]
+}

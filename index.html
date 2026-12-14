@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+<title>MQ_APP · Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/estilos.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body>
+<div class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+     <div class="brand-mark">
+        <span style="color: #fff; font-family: var(--font-display); font-weight: 800; font-size: 15px; letter-spacing: 0.5px; text-shadow: 0 1px 2px rgba(159,18,57,0.3);">MQ</span>
+      </div>
+      <div class="brand-text">
+        <b>MQ_APP</b>
+        <span>Control de Producción · Maquillajes</span>
+      </div>
+    </div>
+    <nav class="nav" id="mainNav">
+      <button data-view="dashboard" class="active admin-only">Dashboard</button>
+      <button data-view="control">Control Operador</button>
+      <button data-view="historico" class="admin-only">Histórico</button>
+      <button data-view="cortes" class="admin-only">Historial Cortes</button>
+      <button data-view="programacion" class="admin-only">Programación</button>
+    </nav>
+    <div style="display:flex; align-items:center; gap:16px; flex-shrink:0;">
+      <div class="clockbox">
+        <div class="time" id="clockTime">--:--:--</div>
+        <div class="date" id="clockDate">--</div>
+      </div>
+      <button type="button" id="btnSalir" class="btn btn-ghost btn-sm" style="color: #BE123C; border-color: rgba(190, 18, 60, 0.4); font-weight: 800;">SALIR</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL DE LOGIN MQ -->
+<div id="loginOverlay" style="position:fixed; inset:0; background:var(--bg); z-index:90; display:flex; align-items:center; justify-content:center; background-image: radial-gradient(circle at 50% 50%, rgba(225,29,72,0.1), transparent 60%);">
+  <div style="background:var(--surface); padding:40px; border-radius:var(--radius-lg); border:1px solid var(--border); box-shadow:0 10px 40px rgba(0,0,0,0.15); max-width:400px; width:90%; text-align:center;">
+    <div style="display:inline-flex; align-items:center; justify-content:center; background:var(--grad-brand); color:#fff; font-size:24px; font-weight:900; letter-spacing:2px; padding:10px 30px; border-radius:12px; box-shadow: 0 0 20px rgba(225,29,72,0.3); margin-bottom:20px;">MQ</div>
+    <h2 style="color:var(--ink); font-family:var(--font-display); font-size:20px; margin-bottom:10px;">Acceso al Sistema</h2>
+    <p style="color:var(--muted); font-size:13px; margin-bottom:24px;">Ingresa tus credenciales para continuar.</p>
+
+    <form id="formLogin" style="display:flex; flex-direction:column; gap:16px;">
+      <div style="display:flex; gap:10px; background:var(--surface-2); padding:4px; border-radius:8px; border:1px solid var(--border-soft);">
+        <label style="flex:1; text-align:center; padding:8px; cursor:pointer; font-size:13px; font-weight:700; color:var(--ink);">
+          <input type="radio" name="rol" value="auxiliar" checked style="display:none;"> AUXILIAR
+        </label>
+        <label style="flex:1; text-align:center; padding:8px; cursor:pointer; font-size:13px; font-weight:700; color:var(--ink);">
+          <input type="radio" name="rol" value="programador" style="display:none;"> PROGRAMADOR
+        </label>
+      </div>
+
+      <div style="position: relative; width: 100%;">
+        <input type="password" id="loginPassword" placeholder="Contraseña" required style="width: 100%; padding:12px; padding-right: 45px; border-radius:8px; border:1px solid var(--border); background:var(--surface-2); color:var(--ink); outline:none;">
+        <span class="toggle-password" data-target="loginPassword" title="Mostrar/Ocultar" style="position: absolute; right: 14px; top: 50%; transform: translateY(-50%); cursor: pointer; font-size: 18px; user-select: none;">👁️</span>
+      </div>
+      
+      <div style="text-align:right; margin-top: 4px;">
+        <span style="color:var(--muted); font-size:11.5px; font-weight:500;">🔒 Acceso restringido al personal de planta</span>
+      </div>
+
+      <button type="submit" class="btn btn-primary" style="padding:14px; font-size:15px; margin-top:10px;">INICIAR SESIÓN</button>
+    </form>
+  </div>
+</div>
+
+<main>
+  <!-- ===================== DASHBOARD ===================== -->
+  <section class="view active" id="view-dashboard">
+    <div class="page-head">
+      <div class="dashboard-header-row">
+        <div>
+          <h1>DASHBOARD · CONTROL DE PRODUCCIÓN MQ</h1>
+          <div class="sub">Lectura rápida de producción por hora, plan, cumplimiento y OP activa.</div>
+        </div>
+        <div class="mq-title">MQ</div>
+      </div>
+      <div class="meta">FECHA<br><b id="dashFecha">--</b></div>
+    </div>
+
+    <div class="kpi-grid" id="kpiGrid"></div>
+
+    <div style="display:flex; justify-content:flex-end; margin-bottom:16px;">
+      <button type="button" id="btnCorteTurno" class="btn btn-primary">📊 CORTE DEL TURNO</button>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h3>Producción por línea</h3>
+            <div class="desc">Plan vs. real, UPH y estado — se actualiza al guardar un registro.</div>
+          </div>
+        </div>
+        <div class="panel-body table-scroll">
+          <table class="data-table" id="tablaLineas">
+            <thead>
+              <tr>
+                <th>Línea</th><th>OP activa</th><th>Inicio real</th><th class="num">Unidades</th><th class="num">Plan</th>
+                <th class="num">Diferencia</th><th class="num">Cumplim.</th><th class="num">UPH plan</th>
+                <th class="num">UPH real</th><th>Estado</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h3>Producción por hora</h3>
+            <div class="desc">Real registrado vs. plan programado por hora</div>
+          </div>
+        </div>
+        <div class="chart-legend">
+          <div class="li"><span class="dot" style="background:var(--purple-500)"></span>Real</div>
+          <div class="li"><span class="dot" style="background:var(--blue-400)"></span>Plan</div>
+        </div>
+        <div class="chart-wrap" id="chartHoras"></div>
+      </div>
+    </div>
+
+    <div class="banner">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.6"/><path d="M12 8v5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="16" r="1" fill="currentColor"/></svg>
+      <div>
+        <b>Lectura operativa</b>
+        <p>La captura debe registrar las unidades producidas en la hora. El sistema calcula automáticamente el acumulado, la diferencia, el cumplimiento y el estado. Cuando una OP termine, se cierra la OP y se selecciona la siguiente.</p>
+        <div class="foot">Fuente: Histórico · el dashboard se actualiza al guardar un registro en Control Operador.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== CONTROL OPERADOR ===================== -->
+  <section class="view" id="view-control">
+    <div class="page-head">
+      <div>
+        <h1>Control Operador</h1>
+        <div class="sub">Registra las unidades producidas en la hora para la OP en curso. El sistema calcula automáticamente el acumulado, el cumplimiento y el estado.</div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-head"><div><h3>Nuevo registro</h3><div class="desc">Todos los campos marcados con * son obligatorios.</div></div></div>
+        <form id="formControl" class="form-grid" novalidate>
+          <div class="field">
+            <label>Línea <span class="req">*</span></label>
+            <select id="fLinea" required>
+              <option value="">Seleccione…</option>
+            </select>
+            <div class="err" id="errLinea"></div>
+          </div>
+         <div class="field">
+            <label for="fOP">OP programada <span class="req">*</span></label>
+            <select id="fOP" required>
+              <option value="">Seleccione una línea primero…</option>
+            </select>
+            <div id="contenedorOpDividida" style="display:none; margin-top:6px; gap:6px; align-items:center;">
+              <input type="text" id="fOPDividida" placeholder="Escriba OP de otra línea" autocomplete="off" style="flex:1; min-width:0;">
+              <button type="button" id="btnCargarOpDividida" class="btn btn-primary btn-sm" style="white-space:nowrap;">Cargar</button>
+            </div>
+            <div class="help" id="ayudaOP" style="margin-top:4px; font-size:11px; color:var(--muted);"></div>
+            <div class="err" id="errOP"></div>
+          </div>
+          <div class="field">
+            <label>Operador / turno</label>
+            <input type="text" id="fUsuario" placeholder="Nombre del operador">
+          </div>
+         <div class="field span-2">
+            <label>Unidades producidas en la hora <span class="req">*</span></label>
+            <input type="number" id="fAcumulado" placeholder="El sistema calculará las unidades automáticamente..." readonly style="background-color: var(--surface-2); border: 1px solid var(--border-soft); color: var(--purple-500); font-weight: 700;">
+            <div class="err" id="errAcumulado"></div>
+          </div>
+          <div id="contenedorCajas" style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; grid-column: 1 / -1; background: rgba(225,29,72,0.05); padding: 14px 16px; border-radius: 8px; border: 1px dashed var(--purple-500);">
+            <div class="field">
+              <label style="color: var(--purple-500);">Caja Actual *</label>
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-weight: 700; color: var(--muted); font-size: 13px;">NUM CJ</span>
+                <input type="number" id="cajaActual" placeholder="Ej: 496" min="0" style="flex: 1; min-width: 0; margin: 0;">
+              </div>
+            </div>
+            <div class="field">
+              <label style="color: var(--muted);">Última Caja</label>
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-weight: 700; color: var(--muted); font-size: 13px;">CJ</span>
+                <input type="number" id="ultimaCaja" readonly value="0" style="flex: 1; min-width: 0; margin: 0; background: var(--bg); opacity: 0.7;">
+              </div>
+              <div class="help" id="infoUnidadesCaja" style="margin-top: 4px; color: var(--st-entiempo); font-weight: 600;">Unidades x caja: --</div>
+            </div>
+            <div class="field span-2" style="border-top: 1px solid rgba(225,29,72,0.25); padding-top: 10px; margin-top: 2px;">
+              <label style="color: var(--st-entiempo);">Caja Saldo (Fin de OP · Unidades sueltas)</label>
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-weight: 700; color: var(--st-entiempo); font-size: 13px;">UND</span>
+                <input type="number" id="cajaSaldo" placeholder="Ej: 15 (Solo para saldo final de la orden)" min="0" value="" style="flex: 1; min-width: 0; margin: 0; border-color: rgba(22, 163, 74, 0.5);">
+              </div>
+            </div>
+          </div>
+          <div class="field span-2">
+            <label>Observación</label>
+            <textarea id="fObservacion" placeholder="Ej: NUM CAJ 26,…"></textarea>
+          </div>
+          <div class="field span-2">
+            <button type="submit" class="btn btn-primary btn-block" id="btnGrabar">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4L19 7" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg> GRABAR
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><div><h3>Vista previa del plan</h3><div class="desc">Se completa automáticamente según Línea + OP.</div></div></div>
+        <div class="readout" id="readoutPlan">
+          <div class="ro-item span-2"><div class="lbl">Producto</div><div class="val" id="roProducto">—</div></div>
+          <div class="ro-item"><div class="lbl">Cantidad plan</div><div class="val" id="roCantidad">—</div></div>
+          <div class="ro-item"><div class="lbl">UPH plan</div><div class="val" id="roUph">—</div></div>
+          <div class="ro-item"><div class="lbl">Objetivo hora</div><div class="val" id="roObjetivoHora">—</div></div>
+          <div class="ro-item"><div class="lbl">Estado Hora</div><div class="val" id="roEstadoHora">⏳ PENDIENTE</div></div>
+          <div class="ro-item"><div class="lbl">Inicio plan</div><div class="val" id="roInicio">—</div></div>
+          <div class="ro-item"><div class="lbl">Fin plan</div><div class="val" id="roFin">—</div></div>
+        </div>
+
+        <div class="panel-head" style="padding-top:0;"><div style="padding:0 18px 18px;">
+          <button type="button" id="btnCerrarOpActual" class="btn btn-ghost btn-block" style="border-color:var(--st-atrasado); color:var(--st-atrasado); font-weight:700;">🔒 CERRAR OP ACTUAL</button>
+          <div id="estadoOpActual" style="text-align:center; margin-top:10px; font-weight:700; font-size:13px;">⚪ SIN OP SELECCIONADA</div>
+          <div id="contenedorIniciarOp" style="display:none; margin-top:10px; text-align:center;">
+            <button type="button" id="btnIniciarOp" class="btn btn-primary btn-sm">▶ INICIAR OP</button>
+          </div>
+          <div id="detalleEstadoOp" style="text-align:center; margin-top:4px; font-size:11px; color:#777; line-height:1.4;"></div>
+        </div>
+        <div><h3 style="font-size:13px;">Últimos registros de esta OP</h3></div></div>
+        <div class="panel-body table-scroll">
+         <table class="data-table" id="tablaMiniHistorico">
+            <thead><tr><th>Hora</th><th class="num">Acumulado</th><th class="num">Producción Hora</th><th>Estado</th><th>Acción</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== HISTORICO ===================== -->
+  <section class="view" id="view-historico">
+    <div class="page-head">
+      <div>
+        <h1>Histórico</h1>
+        <div class="sub">Registro completo de capturas de producción, más reciente primero.</div>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-ghost btn-sm" id="btnExportarHistorico">Exportar Histórico (Excel)</button>
+        <button class="btn btn-ghost btn-sm" id="btnResetDemo">Borrar todo el Histórico</button>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="toolbar">
+        <input type="search" id="buscarHistorico" placeholder="Buscar por línea, OP, usuario o estado…">
+      </div>
+      <div class="panel-body table-scroll">
+        <table class="data-table" id="tablaHistorico">
+          <thead>
+            <tr>
+              <th>Fecha</th><th>Fecha Operativa</th><th>Hora</th><th>Línea</th><th>OP</th><th class="num">Acum. real</th>
+              <th>Usuario</th><th>Observación</th><th class="num">Cant. hora</th><th>Estado hora</th>
+              <th class="num">Plan acum.</th><th class="num">Diferencia</th><th class="num">Cumplim.</th><th>Estado</th><th>Acción</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== HISTORIAL CORTES ===================== -->
+  <section class="view" id="view-cortes">
+    <div class="page-head">
+      <div>
+        <h1>Historial de Cortes</h1>
+        <div class="sub">Consulta todos los cortes ejecutados desde el botón CORTE DEL TURNO.</div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-body table-scroll">
+        <table class="data-table" id="tablaCortes">
+          <thead>
+            <tr>
+              <th>Corte</th><th>Fecha</th><th>Hora</th><th>Turno</th><th class="num">Programado</th>
+              <th class="num">Real</th><th class="num">Cumplimiento</th><th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== PROGRAMACION ===================== -->
+  <section class="view" id="view-programacion">
+    <div class="page-head">
+      <div>
+        <h1>Programación</h1>
+        <div class="sub">Órdenes de producción (OP) válidas por línea. Control Operador solo acepta OP que existan aquí.</div>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-primary btn-sm" id="btnCargarPrograma">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" style="vertical-align:-2px; margin-right:4px;"><rect x="5" y="10" width="14" height="10" rx="2" stroke="#fff" stroke-width="2"/><path d="M8 10V7a4 4 0 018 0v3" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg> Cargar Programa
+        </button>
+      </div>
+    </div>
+    <div class="banner" style="margin-top:0; margin-bottom:16px;">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="5" y="10" width="14" height="10" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="M8 10V7a4 4 0 018 0v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      <div>
+        <b>Carga exclusiva del analista</b>
+        <p>"Cargar Programa" reemplaza toda la Programación pegando el rango de la hoja PLANTILLA. Se requieren credenciales de analista.</p>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-head"><div><h3>OP programadas</h3><div class="desc">Edita cantidad, UPH u horario; elimina las que ya no apliquen.</div></div></div>
+        <div class="panel-body table-scroll">
+          <table class="data-table" id="tablaProgramacion">
+            <thead>
+              <tr>
+                <th>Turno</th><th>Línea</th><th>OP</th><th>Producto</th><th class="num">Cantidad</th>
+                <th class="num">UPH</th><th>Inicio</th><th>Fin</th><th></th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><div><h3>Agregar OP</h3></div></div>
+        <form id="formProgramacion" class="form-grid" style="grid-template-columns:1fr;">
+          <div class="field"><label>Línea <span class="req">*</span></label>
+            <select id="pLinea" required></select>
+          </div>
+          <div class="field"><label>OP <span class="req">*</span></label><input type="text" id="pOP" placeholder="Ej: 12750999" required></div>
+          <div class="field"><label>Producto</label><input type="text" id="pProducto" placeholder="Descripción del producto"></div>
+          <div class="field"><label>Cantidad programada <span class="req">*</span></label><input type="number" id="pCantidad" min="0" step="1" required></div>
+          <div class="field"><label>UPH plan <span class="req">*</span></label><input type="number" id="pUph" min="0" step="1" required></div>
+          <div class="field"><label>Hora inicio (0–23) <span class="req">*</span></label><input type="number" id="pInicio" min="0" max="23" step="1" required></div>
+         <div class="field"><label>Duración estimada (horas)</label><input type="number" id="pDuracion" min="0" step="0.1" value="8"></div>
+          <div class="field"><button type="submit" class="btn btn-primary btn-block">Agregar a Programación</button></div>
+        </form>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top: 20px;">
+      <div class="panel-head">
+        <div>
+          <h3>Horarios de Alimentación (50 min) y Pausas Activas (10 min)</h3>
+          <div class="desc">Grupo 1 (Línea 1 a Línea 12) | Grupo 2 (Línea 13, 14, 15, 16, Moldeos, Técnicoll).</div>
+        </div>
+      </div>
+      <div class="panel-body table-scroll">
+        <table class="data-table" style="min-width: 620px;">
+          <thead>
+            <tr>
+              <th>Jornada</th>
+              <th>Turno</th>
+              <th>Grupo 1 (50 min)<br><span style="font-size:10.5px; font-weight:normal;">Líneas 1 a 12</span></th>
+              <th>Grupo 2 (50 min)<br><span style="font-size:10.5px; font-weight:normal;">Líneas 13-16, Moldeos</span></th>
+              <th>Pausas Activas (10 min)</th>
+              <th>Acción</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyHorariosAlim"></tbody>
+        </table>
+      </div>
+      <div class="panel-foot">
+        <button id="btnGuardarAlimentacion" class="btn btn-primary btn-sm">Guardar Horarios</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="appfoot">Sistema de Producción · MQ_APP — app web Lean.</footer>
+
+<!-- Modales -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal-box" id="modalBox">
+    <div class="modal-icon" id="modalIcon"></div>
+    <h4 id="modalTitle"></h4>
+    <div class="msg" id="modalMsg"></div>
+    <div class="modal-actions" id="modalActions"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="importOverlay">
+  <div class="modal-box" style="max-width:520px;">
+    <div id="importStepPin">
+      <div class="modal-icon warning">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><rect x="5" y="10" width="14" height="10" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M8 10V7a4 4 0 018 0v3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </div>
+      <h4>Acceso de analista</h4>
+      <div class="msg">Cargar Programa reemplaza toda la Programación vigente. Ingresa la clave de analista para continuar.</div>
+      <div class="field" style="margin-top:14px;">
+        <div style="position: relative; width: 100%;">
+          <input type="password" id="importPinInput" placeholder="Clave de analista" autocomplete="off" style="width: 100%; padding-right: 45px;">
+          <span class="toggle-password" data-target="importPinInput" title="Mostrar/Ocultar" style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); cursor: pointer; font-size: 18px; user-select: none;">👁️</span>
+        </div>
+        <div class="err" id="importPinError"></div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="importPinCancel">Cancelar</button>
+        <button type="button" class="btn btn-primary btn-sm" id="importPinSubmit">Continuar</button>
+      </div>
+    </div>
+
+    <div id="importStepPaste" style="display:none;">
+      <div class="modal-icon info">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M7 3h7l5 5v13a1 1 0 01-1 1H7a1 1 0 01-1-1V4a1 1 0 011-1z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M14 3v5h5" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+      </div>
+      <h4>Cargar Programación de MQ</h4>
+      <div class="msg">Arrastra y suelta el archivo del programa aquí. El sistema leerá automáticamente la hoja <b>"plantilla"</b>.</div>
+      
+      <div id="dropZone" style="width:100%; min-height:130px; margin-top:14px; border:2px dashed var(--purple-400); border-radius:var(--radius-sm); padding:20px; background:var(--surface-2); text-align:center; display:flex; flex-direction:column; justify-content:center; align-items:center; cursor:pointer; transition: all 0.2s ease;">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--purple-500)" stroke-width="2" style="margin-bottom:10px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+        <span style="color:var(--ink-soft); font-weight:700; font-size:13px; margin-bottom:4px;">Haz clic o arrastra tu Excel aquí</span>
+        <span style="color:var(--muted); font-size:11px;">Formatos: .xlsb, .xlsx, .xls</span>
+        <input type="file" id="importFileInput" accept=".xlsx, .xls, .xlsb" style="display:none;">
+      </div>
+      
+      <div id="importPreview" style="margin-top:10px; font-size:12.5px; color:var(--muted); line-height:1.5; text-align:center;"></div>
+      
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="importPasteCancel">Cancelar</button>
+        <button type="button" class="btn btn-primary btn-sm" id="importPasteAnalizar" disabled>Analizar Archivo</button>
+      </div>
+    </div>
+
+    <div id="importStepConfirm" style="display:none;">
+      <div class="modal-icon warning">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M12 3l10 18H2L12 3z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 10v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="17" r=".9" fill="currentColor"/></svg>
+      </div>
+      <h4>Confirmar carga</h4>
+      <div class="msg" id="importConfirmMsg"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="importConfirmBack">Volver</button>
+        <button type="button" class="btn btn-primary btn-sm" id="importConfirmOk">Sí, reemplazar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="corteOverlay">
+  <div class="modal-box" style="max-width:700px;">
+    <h4>📊 CORTE DEL TURNO</h4>
+    <div class="msg" style="margin-bottom:16px;">
+      El cálculo del tiempo efectivo descontará automáticamente los <b>50 minutos de alimentación</b> (según Grupo 1 o Grupo 2 de cada línea) y los <b>10 minutos de pausas activas</b> programados para el turno actual.
+    </div>
+    <div id="cortePreview" style="min-height:20px; font-size:13px; color:#555;"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-ghost btn-sm" id="btnCerrarCorte">Cerrar</button>
+      <button type="button" class="btn btn-primary btn-sm" id="btnCalcularCorte">Calcular</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="pinProgramadorOverlay">
+  <div class="modal-box" style="max-width:420px;">
+    <div class="modal-icon warning">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><rect x="5" y="10" width="14" height="10" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M8 10V7a4 4 0 018 0v3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </div>
+    <h4>Autorización de Programador</h4>
+    <div class="msg" id="pinProgramadorMsg">Ingrese la clave de PROGRAMADOR para continuar.</div>
+    <div class="field" style="margin-top:14px;">
+      <div style="position: relative; width: 100%;">
+        <input type="password" id="pinProgramadorInput" placeholder="Clave de programador" autocomplete="off" style="width: 100%; padding-right: 45px;">
+        <span class="toggle-password" id="pinProgramadorToggle" data-target="pinProgramadorInput" title="Mostrar/Ocultar" style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); cursor: pointer; font-size: 18px; user-select: none;">👁️</span>
+      </div>
+      <div class="err" id="pinProgramadorError"></div>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-ghost btn-sm" id="pinProgramadorCancel">Cancelar</button>
+      <button type="button" class="btn btn-primary btn-sm" id="pinProgramadorOk">Autorizar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Librerías Firebase Cloud -->
+<script src="https://www.gstatic.com/firebasejs/10.5.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore-compat.js"></script>
+
+<!-- Conexión Firebase MQ -->
+<script src="js/conexion.js?v=3"></script>
+
+<!-- Scripts MQ_APP -->
+<script src="js/datos.js?v=3"></script>
+<script src="js/logica.js?v=3"></script>
+<script src="js/vistas.js?v=3"></script>
+<script src="js/app.js?v=3"></script>
+</body>
+</html>
